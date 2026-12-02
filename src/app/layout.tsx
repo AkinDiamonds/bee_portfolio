@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { PROFILE_DESCRIPTION, PROFILE_TITLE, SITE_URL } from "@/lib/site-metadata";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -12,30 +13,14 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://simeonakinrinola.com";
-
 export const metadata: Metadata = {
-  metadataBase: new URL(baseUrl),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "Simeon Akinrinola's Portfolio",
+    default: PROFILE_TITLE,
     template: "%s | Simeon Akinrinola",
   },
-  description:
-    "Portfolio and technical engineering notes of Simeon Akinrinola. Full-Stack and AI Systems Engineer specializing in Next.js, Distributed Systems, and Autonomous AI Agents.",
-  keywords: [
-    "Simeon Akinrinola",
-    "AkinDiamonds",
-    "Software Engineer",
-    "AI Engineer",
-    "AI Architect",
-    "Full Stack Developer",
-    "Node.js Developer",
-    "TypeScript",
-    "LLM Engineering",
-    "Autonomous Agents",
-    "Generative AI",
-  ],
-  authors: [{ name: "Simeon Akinrinola", url: baseUrl }],
+  description: PROFILE_DESCRIPTION,
+  authors: [{ name: "Simeon Akinrinola", url: SITE_URL }],
   creator: "Simeon Akinrinola",
   publisher: "Simeon Akinrinola",
   robots: {
@@ -47,27 +32,6 @@ export const metadata: Metadata = {
       "max-video-preview": -1,
       "max-image-preview": "large",
       "max-snippet": -1,
-    },
-  },
-  openGraph: {
-    type: "website",
-    locale: "en_US",
-    url: baseUrl,
-    siteName: "Simeon Akinrinola Portfolio",
-    title: "Simeon Akinrinola — Software Engineer & AI Architect",
-    description:
-      "Building better software, faster. Full-Stack and AI Systems Engineer specializing in Next.js, Distributed Systems, and Autonomous AI Agents.",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Simeon Akinrinola — Software Engineer & AI Architect",
-    description:
-      "Building better software, faster. Full-Stack and AI Systems Engineer specializing in Next.js, Distributed Systems, and Autonomous AI Agents.",
-  },
-  alternates: {
-    canonical: baseUrl,
-    types: {
-      "text/markdown": `${baseUrl}/llms.txt`,
     },
   },
 };

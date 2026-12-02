@@ -1,4 +1,5 @@
 import { Mail } from "lucide-react";
+import Link from "next/link";
 import { FaLinkedin } from "react-icons/fa";
 import { SiGithub } from "react-icons/si";
 import styles from "./Footer.module.css";
@@ -62,6 +63,7 @@ export default function Footer({ profile }: FooterProps) {
 
       <div className={styles.bottomRow}>
         <p>© {currentYear} {name}. All rights reserved.</p>
+        <Link href="/about" className="underline">About {firstName}</Link>
       </div>
     </footer>
   );

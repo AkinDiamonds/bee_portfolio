@@ -8,6 +8,7 @@ import LatestBlogs from "@/components/blog/LatestBlogs";
 import Footer from "@/components/footer/Footer";
 import PortfolioAgent from "@/components/agent/PortfolioAgent";
 import { getChatProjects } from "@/components/agent/chatBlocks";
+import { PERSON_ID, PROFILE_DESCRIPTION, PROFILE_TITLE, publicPageMetadata, serializeJsonLd, siteUrl } from "@/lib/site-metadata";
 import {
   getSiteProfile,
   getTestimonials,
@@ -16,6 +17,8 @@ import {
   getProjects,
   getExperience,
 } from "@/lib/firestore";
+
+export const metadata = publicPageMetadata("/", { absolute: PROFILE_TITLE }, PROFILE_DESCRIPTION);
 
 export default async function Home() {
   const [profile, testimonials, techStack, blogPosts, projects, experience] =
@@ -28,35 +31,33 @@ export default async function Home() {
       getExperience(),
     ]);
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://sim.dev";
   const allSkills = techStack.flatMap((group) => group.items);
   const sameAsLinks = [
-    profile?.linkedinUrl,
-    profile?.githubUrl,
-  ].filter(Boolean);
+    profile?.linkedinUrl || "https://linkedin.com/in/simeon-akinrinola",
+    profile?.githubUrl || "https://github.com/AkinDiamonds",
+  ];
   const profileName = profile?.heroName || "Simeon Akinrinola";
-  const profileRole = profile?.heroSubtitle || "Software Engineer & AI Engineer";
 
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
       {
         "@type": "Person",
-        "@id": `${siteUrl}/#person`,
+        "@id": PERSON_ID,
         name: profileName,
-        jobTitle: profileRole,
-        url: siteUrl,
+        jobTitle: "Software Engineer",
+        url: siteUrl("/about"),
         sameAs: sameAsLinks,
         knowsAbout: allSkills,
-        description: profileRole,
+        description: PROFILE_DESCRIPTION,
       },
       {
         "@type": "WebSite",
-        "@id": `${siteUrl}/#website`,
-        url: siteUrl,
+        "@id": siteUrl("/#website"),
+        url: siteUrl(),
         name: `${profileName} Portfolio`,
         publisher: {
-          "@id": `${siteUrl}/#person`,
+          "@id": PERSON_ID,
         },
       },
     ],
@@ -66,7 +67,7 @@ export default async function Home() {
     <div className="min-h-screen flex flex-col bg-[var(--color-background-default)] text-[var(--color-text-primary)]">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <Navbar profile={profile} />
       <main className="flex-1 max-w-[var(--container-portfolio)] w-full mx-auto px-[var(--spacing-5)] md:px-[var(--spacing-8)]">

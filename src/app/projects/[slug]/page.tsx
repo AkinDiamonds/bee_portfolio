@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Navbar from "@/components/nav/Navbar";
 import Footer from "@/components/footer/Footer";
 import { getProjectBySlug, getSiteProfile } from "@/lib/firestore";
+import { PERSON_ID, publicPageMetadata, serializeJsonLd, siteUrl } from "@/lib/site-metadata";
 import { ArrowUpRight, ArrowLeft, ExternalLink } from "lucide-react";
 import { SiGithub } from "react-icons/si";
 
@@ -14,17 +15,10 @@ interface ProjectPageProps {
 export async function generateMetadata({ params }: ProjectPageProps): Promise<Metadata> {
   const { slug } = await params;
   const project = await getProjectBySlug(slug);
-  if (!project) return {};
-
-  return {
-    title: `${project.title} — Simeon Akinrinola`,
-    description: project.summary || project.description,
-    openGraph: {
-      title: project.title,
-      description: project.summary || project.description,
-      type: "website",
-    },
-  };
+  if (!project?.visibility) return { robots: { index: false, follow: false } };
+  return publicPageMetadata(
+    `/projects/${encodeURIComponent(project.slug)}`, project.title, project.summary || project.description,
+  );
 }
 
 export default async function ProjectPage({ params }: ProjectPageProps) {
@@ -38,7 +32,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
     notFound();
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://simeon.dev";
+  const canonicalUrl = siteUrl(`/projects/${encodeURIComponent(project.slug)}`);
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
@@ -47,18 +41,20 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
     applicationCategory: project.type || "DeveloperApplication",
     author: {
       "@type": "Person",
+      "@id": PERSON_ID,
       name: profile?.heroName || "Simeon Akinrinola",
-      url: siteUrl,
+      url: siteUrl("/about"),
     },
     keywords: project.tags?.join(", "),
-    url: project.liveUrl || project.githubUrl || `${siteUrl}/projects/${project.slug}`,
+    url: canonicalUrl,
+    mainEntityOfPage: canonicalUrl,
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--color-background-default)] text-[var(--color-text-primary)]">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <Navbar profile={profile} />
 

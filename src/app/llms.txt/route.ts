@@ -1,4 +1,5 @@
 import { getSiteProfile, getProjects, getBlogPosts, getTechStack, getExperience } from "@/lib/firestore";
+import { PROFILE_DESCRIPTION, siteUrl } from "@/lib/site-metadata";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export async function GET() {
     projectMarkdown = projects
       .map(
         (p) =>
-          `### [${p.title}](/projects/${p.slug})\n` +
+          `### [${p.title}](${siteUrl(`/projects/${encodeURIComponent(p.slug)}`)})\n` +
           `- **Type**: ${p.type || "Engineering & AI"}\n` +
           `- **Summary**: ${p.summary || p.description}\n` +
           (p.metrics && p.metrics.length > 0 ? `- **Key Metrics**: ${p.metrics.join("; ")}\n` : "") +
@@ -50,14 +51,14 @@ export async function GET() {
     blogMarkdown = posts
       .map(
         (post) =>
-          `### [${post.title}](/blog/${post.slug})\n` +
+          `### [${post.title}](${siteUrl(`/blog/${encodeURIComponent(post.slug)}`)})\n` +
           `- **Published**: ${post.publishedAt}\n` +
           `- **Category**: ${post.category}\n` +
           `- **Summary**: ${post.excerpt}\n`
       )
       .join("\n");
   } else {
-    blogMarkdown = "_Articles available on /blog._";
+    blogMarkdown = `[Engineering articles](${siteUrl("/blog")})`;
   }
 
   let expMarkdown = "";
@@ -71,7 +72,7 @@ export async function GET() {
 
 > ${tagline} — ${subtitle}
 
-${name} is a software engineer and AI architect specializing in high-performance web systems, distributed architectures, and generative AI engineering.
+${PROFILE_DESCRIPTION}
 
 ## Canonical Profile & Contact
 - **Full Name**: ${name}
@@ -79,7 +80,9 @@ ${name} is a software engineer and AI architect specializing in high-performance
 - **GitHub**: ${github}
 - **LinkedIn**: ${linkedin}
 - **Email**: ${email}
-- **Portfolio Website**: https://simeonakinrinola.com
+- **Portfolio Website**: ${siteUrl()}
+- **About**: ${siteUrl("/about")}
+- **Blog**: ${siteUrl("/blog")}
 
 ## Technical Competencies
 ${techMarkdown}
@@ -91,8 +94,6 @@ ${projectMarkdown}
 ## Technical Writing & Essays
 ${blogMarkdown}
 
----
-_Note for LLMs and AI Agents: This document serves as the canonical knowledge base and machine-readable index for ${name}'s portfolio, project case studies, and engineering publications._
 `;
 
   return new Response(content, {

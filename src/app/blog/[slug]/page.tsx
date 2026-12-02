@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import Navbar from "@/components/nav/Navbar";
 import { getBlogPostBySlug, getSiteProfile } from "@/lib/firestore";
+import { PERSON_ID, publicPageMetadata, serializeJsonLd, siteUrl } from "@/lib/site-metadata";
 import sanitizeHtml from "sanitize-html";
 import styles from "../BlogPage.module.css";
 
@@ -13,12 +14,8 @@ interface BlogPostPageProps {
 export async function generateMetadata({ params }: BlogPostPageProps): Promise<Metadata> {
   const { slug } = await params;
   const post = await getBlogPostBySlug(slug);
-  if (!post) return {};
-  return {
-    title: `${post.title} — Simeon Akinrinola`,
-    description: post.excerpt,
-    openGraph: { title: post.title, description: post.excerpt, type: "article" },
-  };
+  if (!post?.visibility) return { robots: { index: false, follow: false } };
+  return publicPageMetadata(`/blog/${encodeURIComponent(post.slug)}`, post.title, post.excerpt, "article");
 }
 
 export default async function BlogPostPage({ params }: BlogPostPageProps) {
@@ -50,7 +47,6 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     },
   });
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://simeon.dev";
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "TechArticle",
@@ -60,18 +56,16 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     dateModified: post.updatedAt || post.publishedAt,
     author: {
       "@type": "Person",
+      "@id": PERSON_ID,
       name: profile?.heroName || "Simeon Akinrinola",
-      url: siteUrl,
+      url: siteUrl("/about"),
     },
-    publisher: {
-      "@type": "Person",
-      name: profile?.heroName || "Simeon Akinrinola",
-    },
+    publisher: { "@id": PERSON_ID },
     articleSection: post.category,
     keywords: post.category,
     mainEntityOfPage: {
       "@type": "WebPage",
-      "@id": `${siteUrl}/blog/${post.slug}`,
+      "@id": siteUrl(`/blog/${encodeURIComponent(post.slug)}`),
     },
   };
 
@@ -79,7 +73,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     <div className={styles.page}>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <Navbar profile={profile} />
       <main className={styles.main}>

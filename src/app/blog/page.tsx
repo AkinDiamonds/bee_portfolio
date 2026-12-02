@@ -1,13 +1,12 @@
 import Link from "next/link";
-import type { Metadata } from "next";
+import { publicPageMetadata } from "@/lib/site-metadata";
 import Navbar from "@/components/nav/Navbar";
 import { getBlogPosts, getSiteProfile } from "@/lib/firestore";
 import styles from "./BlogPage.module.css";
 
-export const metadata: Metadata = {
-  title: "Blog",
-  description: "Notes on product engineering, systems, and AI.",
-};
+export const metadata = publicPageMetadata(
+  "/blog", "Software Engineering and AI Blog", "Simeon Akinrinola's notes on software engineering, product development, distributed systems, and AI.",
+);
 
 export default async function BlogIndexPage() {
   const [posts, profile] = await Promise.all([

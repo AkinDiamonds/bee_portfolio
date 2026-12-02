@@ -1,32 +1,19 @@
 import type { MetadataRoute } from "next";
+import { siteUrl } from "@/lib/site-metadata";
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://simeonakinrinola.com";
-
+  const publicPaths = { allow: "/", disallow: ["/admin", "/api/"] };
   return {
     rules: [
-      {
-        userAgent: "*",
-        allow: "/",
-        disallow: ["/admin", "/api/admin", "/api/admin/"],
-      },
+      { userAgent: "*", ...publicPaths },
       {
         userAgent: [
-          "GPTBot",
-          "ClaudeBot",
-          "PerplexityBot",
-          "Google-Extended",
-          "Applebot-Extended",
-          "Amazonbot",
-          "anthropic-ai",
-          "Bytespider",
-          "CCBot",
+          "OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User",
+          "PerplexityBot", "Perplexity-User",
         ],
-        allow: ["/", "/blog", "/projects", "/llms.txt", "/sitemap.xml"],
-        disallow: ["/admin", "/api/admin", "/api/admin/"],
+        ...publicPaths,
       },
     ],
-    sitemap: `${baseUrl}/sitemap.xml`,
-    host: baseUrl,
+    sitemap: siteUrl("/sitemap.xml"),
   };
 }

@@ -32,6 +32,7 @@ export interface ProjectDoc {
   type: string;
   demoUrl?: string;
   demoType?: 'image' | 'video';
+  youtubeDemoUrl?: string;
   award?: ProjectAward;
   timeTaken?: string;
   metrics: string[];

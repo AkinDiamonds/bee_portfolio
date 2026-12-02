@@ -4,6 +4,7 @@
 import { useState, useRef } from "react";
 import { useAdminAuth } from "../AdminAuthContext";
 import type { ProjectDoc } from "@/lib/types";
+import { getYouTubeVideoId, youtubeWatchUrl } from "@/lib/youtube";
 
 interface ProjectsFormProps {
   initial: ProjectDoc[];
@@ -119,10 +120,18 @@ export default function ProjectsForm({ initial }: ProjectsFormProps) {
       return;
     }
 
+    const youtubeDemoUrl = formData.youtubeDemoUrl?.trim();
+    const youtubeVideoId = youtubeDemoUrl ? getYouTubeVideoId(youtubeDemoUrl) : null;
+    if (youtubeDemoUrl && !youtubeVideoId) {
+      setStatus("Enter a valid YouTube video link or leave the field blank.");
+      return;
+    }
+
     setStatus("Saving project…");
     const payload: ProjectDoc & { isNew?: boolean } = {
       ...formData,
       slug: formData.slug.trim(),
+      youtubeDemoUrl: youtubeVideoId ? youtubeWatchUrl(youtubeVideoId) : "",
       tags: tagsInput.split(",").map((t) => t.trim()).filter(Boolean),
       metrics: metricsInput.split("\n").map((m) => m.trim()).filter(Boolean),
       isNew: editingSlug === "NEW",
@@ -409,6 +418,16 @@ export default function ProjectsForm({ initial }: ProjectsFormProps) {
 
           {/* Media upload */}
           <div className="border border-[var(--color-border-default)] p-[var(--spacing-4)] rounded-[var(--radius-sm)] flex flex-col gap-[var(--spacing-2)]">
+            <label htmlFor="project-youtube-demo" className="block text-[length:var(--text-body-s)] text-[var(--color-text-secondary)]">
+              YouTube demo URL (optional)
+            </label>
+            <input
+              id="project-youtube-demo"
+              type="url"
+              value={formData.youtubeDemoUrl || ""}
+              onChange={(e) => setFormData({ ...formData, youtubeDemoUrl: e.target.value })}
+              className={inputClass}
+            />
             <label className="block text-[length:var(--text-label)] font-[number:var(--font-weight-semibold)] text-[var(--color-text-primary)]">
               Demo Media (Image or Video)
             </label>

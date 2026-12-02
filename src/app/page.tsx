@@ -7,6 +7,7 @@ import TechStack from "@/components/tech/TechStack";
 import LatestBlogs from "@/components/blog/LatestBlogs";
 import Footer from "@/components/footer/Footer";
 import PortfolioAgent from "@/components/agent/PortfolioAgent";
+import { getChatProjects } from "@/components/agent/chatBlocks";
 import {
   getSiteProfile,
   getTestimonials,
@@ -77,7 +78,7 @@ export default async function Home() {
         <LatestBlogs posts={blogPosts} />
         <Footer profile={profile} />
       </main>
-      <PortfolioAgent />
+      <PortfolioAgent projects={getChatProjects(projects)} />
     </div>
   );
 }

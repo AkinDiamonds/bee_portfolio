@@ -1,11 +1,11 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { fetchEventSource } from "@microsoft/fetch-event-source";
-
-export type MessageRole = "user" | "assistant";
+import { resolveChatBlocks, type ChatBlock, type ChatProject } from "./chatBlocks";
 
 export interface ChatMessage {
-  role: MessageRole;
+  role: "user" | "assistant";
   content: string;
+  blocks?: ChatBlock[];
 }
 
 const CAT_LOADING_MESSAGES = [
@@ -23,21 +23,17 @@ const CAT_LOADING_MESSAGES = [
 
 const CAT_ERROR_MESSAGE = "Something went wrong on my end. I'm probably just taking a nap. Try again later!";
 
-export function useAgentChat() {
+export function useAgentChat(projects: ChatProject[]) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [agentStatus, setAgentStatus] = useState<string | null>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
-
-  const setRandomCatStatus = useCallback(() => {
-    const randomIndex = Math.floor(Math.random() * CAT_LOADING_MESSAGES.length);
-    setAgentStatus(CAT_LOADING_MESSAGES[randomIndex]);
-  }, []);
+  const activeRequest = useRef<AbortController | null>(null);
+  const previousProjectSlugs = useRef<string[]>([]);
 
   const resetChat = useCallback(() => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
+    activeRequest.current?.abort();
+    activeRequest.current = null;
+    previousProjectSlugs.current = [];
     setMessages([]);
     setIsGenerating(false);
     setAgentStatus(null);
@@ -45,25 +41,28 @@ export function useAgentChat() {
 
   const sendMessage = useCallback(async (content: string) => {
     const trimmed = content.trim();
-    if (!trimmed || isGenerating) return;
+    if (!trimmed || activeRequest.current) return;
 
-    // Abort any ongoing stream
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    const history = messages
+      .filter(({ content }) => content.trim().length > 0)
+      .map(({ role, content }) => ({ role, content }));
+    const replyIndex = messages.length + 1;
+    let reply = "";
+    let completed = false;
 
-    const newController = new AbortController();
-    abortControllerRef.current = newController;
+    const updateReply = (content: string, blocks?: ChatBlock[]) => {
+      setMessages((current) => current.map((message, index) =>
+        index === replyIndex ? { role: "assistant", content, blocks } : message,
+      ));
+    };
 
-    // Snapshot history before appending new user message
-    const historySnapshot = messages.filter((m) => m.content.trim().length > 0);
-
-    const userMessage: ChatMessage = { role: "user", content: trimmed };
-    const initialAssistantMessage: ChatMessage = { role: "assistant", content: "" };
-
-    setMessages((prev) => [...prev, userMessage, initialAssistantMessage]);
+    setMessages((current) => [
+      ...current, { role: "user", content: trimmed }, { role: "assistant", content: "" },
+    ]);
     setIsGenerating(true);
-    setRandomCatStatus();
+    setAgentStatus(CAT_LOADING_MESSAGES[Math.floor(Math.random() * CAT_LOADING_MESSAGES.length)]);
 
     const baseUrl = process.env.NEXT_PUBLIC_AGENT_URL || "http://localhost:8000";
 
@@ -71,92 +70,71 @@ export function useAgentChat() {
       await fetchEventSource(`${baseUrl}/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          message: trimmed, 
-          history: historySnapshot,
-        }),
-        signal: newController.signal,
-        onmessage(ev) {
+        body: JSON.stringify({ message: trimmed, history }),
+        signal: controller.signal,
+        openWhenHidden: true,
+        onmessage(event) {
+          if (completed || controller.signal.aborted) return;
+
+          if (event.event === "done") {
+            const { blocks, projectSlugs } = resolveChatBlocks(
+              trimmed, reply, projects, previousProjectSlugs.current,
+            );
+            previousProjectSlugs.current = projectSlugs;
+            updateReply(reply, blocks);
+            completed = true;
+            controller.abort();
+            return;
+          }
+
+          if (!["token", "status", "error"].includes(event.event)) return;
+          let data: { text?: unknown; message?: unknown } | null;
           try {
-            const data = JSON.parse(ev.data);
-            if (ev.event === "token") {
-              setAgentStatus(null);
-              setMessages((prev) => {
-                const newMessages = [...prev];
-                const lastIdx = newMessages.length - 1;
-                newMessages[lastIdx] = {
-                  ...newMessages[lastIdx],
-                  content: newMessages[lastIdx].content + data.text,
-                };
-                return newMessages;
-              });
-            } else if (ev.event === "status") {
-              setAgentStatus(data.message);
-            } else if (ev.event === "done") {
-              setIsGenerating(false);
-              setAgentStatus(null);
-            } else if (ev.event === "error") {
-              const errorMsg = data.message || CAT_ERROR_MESSAGE;
-              setMessages((prev) => {
-                const newMessages = [...prev];
-                const lastIdx = newMessages.length - 1;
-                newMessages[lastIdx] = {
-                  ...newMessages[lastIdx],
-                  content: newMessages[lastIdx].content.length > 0
-                    ? `${newMessages[lastIdx].content}\n\n${errorMsg}`
-                    : errorMsg,
-                };
-                return newMessages;
-              });
-              setIsGenerating(false);
-              setAgentStatus(null);
-              newController.abort();
-            }
-          } catch (err) {
-            console.error("Error parsing event payload:", err);
+            data = JSON.parse(event.data);
+          } catch {
+            return;
+          }
+          if (!data) return;
+          if (event.event === "token" && typeof data.text === "string") {
+            reply += data.text;
+            updateReply(reply);
+            setAgentStatus(null);
+          } else if (event.event === "status" && typeof data.message === "string") {
+            setAgentStatus(data.message);
+          } else if (event.event === "error") {
+            previousProjectSlugs.current = [];
+            const message = typeof data.message === "string" && data.message ? data.message : CAT_ERROR_MESSAGE;
+            updateReply(reply ? `${reply}\n\n${message}` : message);
+            completed = true;
+            controller.abort();
           }
         },
-        onerror(err) {
-          if (!newController.signal.aborted) {
-            setMessages((prev) => {
-              const newMessages = [...prev];
-              const lastIdx = newMessages.length - 1;
-              newMessages[lastIdx] = {
-                ...newMessages[lastIdx],
-                content: newMessages[lastIdx].content.length > 0 
-                  ? `${newMessages[lastIdx].content}\n\n${CAT_ERROR_MESSAGE}`
-                  : CAT_ERROR_MESSAGE,
-              };
-              return newMessages;
-            });
-            setIsGenerating(false);
-            setAgentStatus(null);
-          }
-          throw err; // Stop fetch-event-source retrying
+        onclose() {
+          if (!completed) throw new Error("Chat stream ended before completion");
+        },
+        onerror(error) {
+          throw error;
         },
       });
-    } catch (err) {
-      if (!(err instanceof Error && err.name === "AbortError") && !newController.signal.aborted) {
-        console.error("Chat error:", err);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        previousProjectSlugs.current = [];
+        updateReply(reply ? `${reply}\n\n${CAT_ERROR_MESSAGE}` : CAT_ERROR_MESSAGE);
+        console.error("Chat error:", error);
       }
-      setIsGenerating(false);
-      setAgentStatus(null);
+    } finally {
+      if (activeRequest.current === controller) {
+        activeRequest.current = null;
+        setIsGenerating(false);
+        setAgentStatus(null);
+      }
     }
-  }, [isGenerating, messages, setRandomCatStatus]);
+  }, [messages, projects]);
 
-  useEffect(() => {
-    return () => {
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
-    };
+  useEffect(() => () => {
+    activeRequest.current?.abort();
+    activeRequest.current = null;
   }, []);
 
-  return {
-    messages,
-    isGenerating,
-    agentStatus,
-    sendMessage,
-    resetChat,
-  };
+  return { messages, isGenerating, agentStatus, sendMessage, resetChat };
 }

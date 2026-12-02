@@ -5,10 +5,12 @@ import { ArrowUp, RotateCcw, X } from "lucide-react";
 import styles from "./AgentChatModal.module.css";
 import { useAgentChat } from "./useAgentChat";
 import { AgentMessageThread } from "./AgentMessageThread";
+import type { ChatProject } from "./chatBlocks";
 
 interface AgentChatModalProps {
   isOpen: boolean;
   onClose: () => void;
+  projects: ChatProject[];
 }
 
 const STARTER_PROMPTS = [
@@ -17,14 +19,15 @@ const STARTER_PROMPTS = [
   "Why should I hire Simeon for my project?",
 ];
 
-export default function AgentChatModal({ isOpen, onClose }: AgentChatModalProps) {
+export default function AgentChatModal({ isOpen, onClose, projects }: AgentChatModalProps) {
   const [inputValue, setInputValue] = useState("");
   const [showConfirmReset, setShowConfirmReset] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const { messages, isGenerating, agentStatus, sendMessage, resetChat } = useAgentChat();
+  const { messages, isGenerating, agentStatus, sendMessage, resetChat } = useAgentChat(projects);
 
   const handleSend = (content: string) => {
     if (!content.trim() || isGenerating) return;
@@ -38,7 +41,6 @@ export default function AgentChatModal({ isOpen, onClose }: AgentChatModalProps)
       setShowConfirmReset(false);
       return;
     }
-    const timeout = setTimeout(() => inputRef.current?.focus(), 50);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -48,14 +50,41 @@ export default function AgentChatModal({ isOpen, onClose }: AgentChatModalProps)
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      clearTimeout(timeout);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [isOpen, onClose, showConfirmReset]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, agentStatus]);
+    const dialog = dialogRef.current;
+    if (!isOpen || !dialog) return;
+
+    const mobile = window.matchMedia("(width < 40rem)");
+    const viewport = window.visualViewport;
+    const updateViewport = () => {
+      // Pin the sheet to the visible top edge even if the browser pans on focus.
+      if (!viewport || !mobile.matches) return;
+      dialog.style.setProperty("--agent-viewport-top", `${viewport.offsetTop}px`);
+      dialog.style.setProperty("--agent-viewport-height", `${viewport.height}px`);
+    };
+    updateViewport();
+    viewport?.addEventListener("resize", updateViewport);
+    viewport?.addEventListener("scroll", updateViewport);
+    mobile.addEventListener("change", updateViewport);
+
+    const initialFocus = mobile.matches ? closeRef.current : inputRef.current;
+    initialFocus?.focus({ preventScroll: true });
+
+    return () => {
+      viewport?.removeEventListener("resize", updateViewport);
+      viewport?.removeEventListener("scroll", updateViewport);
+      mobile.removeEventListener("change", updateViewport);
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    const thread = messagesEndRef.current?.parentElement;
+    thread?.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
+  }, [isOpen, messages, agentStatus]);
 
   if (!isOpen) return null;
 
@@ -71,21 +100,19 @@ export default function AgentChatModal({ isOpen, onClose }: AgentChatModalProps)
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className={styles.header}>
-          <h2 className={styles.title}>Live access to Simeon's Github, ask me anything!</h2>
+          <h2 className={styles.title}>I have live access to Simeon's Github, ask me anything!</h2>
           <div className={styles.headerActions}>
-            {messages.length > 0 && (
-              <button
-                type="button"
-                className={styles.headerButton}
-                onClick={() => setShowConfirmReset(true)}
-                aria-label="Start new conversation"
-                title="Start new conversation"
-                disabled={isGenerating}
-              >
-                <RotateCcw aria-hidden="true" />
-              </button>
-            )}
-            <button type="button" className={styles.headerButton} onClick={onClose} aria-label="Close agent">
+            <button
+              type="button"
+              className={styles.headerButton}
+              onClick={() => setShowConfirmReset(true)}
+              aria-label="Start new conversation"
+              title="Start new conversation"
+              disabled={isGenerating}
+            >
+              <RotateCcw aria-hidden="true" />
+            </button>
+            <button ref={closeRef} type="button" className={styles.headerButton} onClick={onClose} aria-label="Close agent">
               <X aria-hidden="true" />
             </button>
           </div>
@@ -126,6 +153,7 @@ export default function AgentChatModal({ isOpen, onClose }: AgentChatModalProps)
                     className={styles.confirmButtonConfirm}
                     onClick={() => {
                       resetChat();
+                      setInputValue("");
                       setShowConfirmReset(false);
                     }}
                   >

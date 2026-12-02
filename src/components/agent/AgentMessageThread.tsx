@@ -2,7 +2,8 @@
 
 import { RefObject } from "react";
 import ReactMarkdown from "react-markdown";
-import { ChatMessage } from "./useAgentChat";
+import type { ChatMessage } from "./useAgentChat";
+import { ChatBlocks } from "./blocks/ChatBlocks";
 import styles from "./AgentChatModal.module.css";
 
 interface AgentMessageThreadProps {
@@ -23,7 +24,7 @@ export function AgentMessageThread({
           key={idx}
           className={`${styles.messageBubble} ${
             msg.role === "user" ? styles.messageUser : styles.messageAssistant
-          }`}
+          } ${msg.blocks?.length ? styles.messageWithBlocks : ""}`}
         >
           {msg.role === "assistant" ? (
             <div className={styles.markdown}>
@@ -42,6 +43,7 @@ export function AgentMessageThread({
           ) : (
             msg.content
           )}
+          {!!msg.blocks?.length && <ChatBlocks blocks={msg.blocks} />}
         </div>
       ))}
       {agentStatus && (

@@ -4,10 +4,11 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { motion, useAnimationControls } from "framer-motion";
 import CatRiveCanvas from "./CatRiveCanvas";
 import AgentChatModal from "./AgentChatModal";
+import type { ChatProject } from "./chatBlocks";
 
 const emptySubscribe = () => () => {};
 
-export default function PortfolioAgent() {
+export default function PortfolioAgent({ projects }: { projects: ChatProject[] }) {
   const isMounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const triggerRef = useRef<HTMLDivElement>(null);
@@ -33,6 +34,7 @@ export default function PortfolioAgent() {
     const dialog = document.querySelector<HTMLElement>("[data-agent-dialog]");
     if (!cat || !dialog) return;
 
+    const mobile = window.matchMedia("(width < 40rem)");
     let isFirstPositioning = true;
 
     const updatePosition = () => {
@@ -41,8 +43,13 @@ export default function PortfolioAgent() {
       const catWidth = cat.offsetWidth;
       const catHeight = cat.offsetHeight;
 
-      const deltaX = -(dialogWidth / 2) + (catWidth / 2);
-      const deltaY = -dialogHeight + (catHeight / 2);
+      let deltaX = -(dialogWidth / 2) + (catWidth / 2);
+      let deltaY = -dialogHeight + (catHeight / 2);
+      if (mobile.matches) {
+        const catSpace = parseFloat(getComputedStyle(dialog).paddingTop);
+        deltaX = dialog.offsetLeft + (dialogWidth - catWidth) / 2 - cat.offsetLeft;
+        deltaY = dialog.offsetTop + (catSpace - catHeight) / 2 - cat.offsetTop;
+      }
 
       controls.start({
         x: deltaX,
@@ -63,10 +70,12 @@ export default function PortfolioAgent() {
 
     resizeObserver.observe(dialog);
     window.addEventListener("resize", updatePosition);
+    window.visualViewport?.addEventListener("scroll", updatePosition);
 
     return () => {
       resizeObserver.disconnect();
       window.removeEventListener("resize", updatePosition);
+      window.visualViewport?.removeEventListener("scroll", updatePosition);
     };
   }, [controls, isChatOpen]);
 
@@ -74,7 +83,9 @@ export default function PortfolioAgent() {
 
   const closeChat = () => {
     setIsChatOpen(false);
-    requestAnimationFrame(() => triggerRef.current?.focus());
+    requestAnimationFrame(() =>
+      triggerRef.current?.querySelector<HTMLElement>("[role=button]")?.focus({ preventScroll: true }),
+    );
   };
 
   return (
@@ -88,7 +99,7 @@ export default function PortfolioAgent() {
       >
         <CatRiveCanvas onActivate={() => setIsChatOpen(true)} className="h-full w-full" />
       </motion.aside>
-      <AgentChatModal isOpen={isChatOpen} onClose={closeChat} />
+      <AgentChatModal isOpen={isChatOpen} onClose={closeChat} projects={projects} />
     </>
   );
 }
